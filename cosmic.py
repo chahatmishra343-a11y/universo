@@ -9,7 +9,7 @@ AUDIO_READY = False
 try:
     import pygame
     pygame.mixer.init()
-    audio_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "space.mp3")
+    audio_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "the_mountain-cosmic-587576.mp3")
     if os.path.exists(audio_path):
         pygame.mixer.music.load(audio_path)
         pygame.mixer.music.set_volume(0.45)  # Soothing background level
