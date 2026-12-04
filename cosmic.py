@@ -1,15 +1,29 @@
 import colorsys
 import math
+import os
 import random
 import turtle
+
+# --- Optional Background Audio (Works on PC & Pydroid 3) ---
+AUDIO_READY = False
+try:
+    import pygame
+    pygame.mixer.init()
+    audio_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "space.mp3")
+    if os.path.exists(audio_path):
+        pygame.mixer.music.load(audio_path)
+        pygame.mixer.music.set_volume(0.45)  # Soothing background level
+        pygame.mixer.music.play(-1)          # Loop infinitely
+        AUDIO_READY = True
+except Exception:
+    AUDIO_READY = False
 
 # --- Setup Screen (Responsive for PC & Mobile) ---
 screen = turtle.Screen()
 screen.bgcolor("#03030b")
-screen.title("Nebula Forge — Interactive Cosmic Sandbox")
+screen.title("Universo — Interactive Cosmic Sandbox")
 screen.tracer(0)
 
-# Detect available dimensions (adapts to portrait phone or widescreen PC)
 W = screen.window_width() or 780
 H = screen.window_height() or 480
 if W > 850:
@@ -31,7 +45,7 @@ hud = turtle.Turtle(visible=False)
 hud.speed(0)
 hud.penup()
 
-# --- Cosmic Themes (start_hue, hue_shift, dust_hue, core_hex) ---
+# --- Cosmic Themes ---
 THEMES = [
     ("Solar Magenta", 0.13, 0.55, 0.72, "#fff3c4"),
     ("Cyber Cyan",    0.52, 0.35, 0.68, "#d4fcff"),
@@ -46,6 +60,7 @@ state = {
     "tilt": 0.45,
     "angle_offset": 0.0,
     "spinning": False,
+    "music_on": AUDIO_READY,
     "buttons": [],
 }
 
@@ -55,7 +70,6 @@ def glow(h, v=1.0, sat=0.72):
 
 
 def transform(x, y, extra_angle=0.0):
-    # Rotate in galaxy plane first, then tilt and scale to screen
     ca, sa = math.cos(extra_angle), math.sin(extra_angle)
     rx = x * ca - y * sa
     ry = (x * sa + y * ca) * 0.55
@@ -129,6 +143,7 @@ def draw_hud():
     hud.clear()
     theme_name = THEMES[state["theme_idx"]][0]
     spin_label = "Spin: ON" if state["spinning"] else "Spin: OFF"
+    music_label = "Music: ON" if state["music_on"] else "Music: OFF"
 
     # Top status bar
     hud.goto(0, H * 0.43)
@@ -136,12 +151,13 @@ def draw_hud():
     info = f"Seed #{state['seed']}  |  {state['arms']} Arms  |  {theme_name}  |  Tap sky for Supernova"
     hud.write(info, align="center", font=("Arial", max(8, int(10 * SCALE)), "normal"))
 
-    # Bottom clickable/tappable touch buttons
+    # Bottom clickable/tappable touch buttons (5 buttons spaced evenly)
     labels = [
-        ("new", "[ New Galaxy ]"),
+        ("new", "[ New ]"),
         ("theme", "[ Theme ]"),
         ("spin", f"[ {spin_label} ]"),
         ("comet", "[ Comet ]"),
+        ("music", f"[ {music_label} ]"),
     ]
     state["buttons"] = []
     btn_y = -H * 0.43
@@ -151,9 +167,8 @@ def draw_hud():
         bx = -W / 2 + idx * spacing
         hud.goto(bx, btn_y)
         hud.color("#ffffff")
-        hud.write(text, align="center", font=("Arial", max(9, int(10 * SCALE)), "bold"))
-        # Store hit-box (x_min, x_max, y_min, y_max, action)
-        hit_w = spacing * 0.45
+        hud.write(text, align="center", font=("Arial", max(8, int(9.5 * SCALE)), "bold"))
+        hit_w = spacing * 0.46
         state["buttons"].append((bx - hit_w, bx + hit_w, btn_y - 18, btn_y + 24, action))
 
     screen.update()
@@ -173,7 +188,6 @@ def spawn_supernova(x, y):
         fx.dot(max(4, int((12 - step * 2) * SCALE)), core_color)
         screen.update()
     fx.clear()
-    # Leave a permanent glowing star remnant
     sky.goto(x, y)
     sky.dot(max(4, int(6 * SCALE)), core_color)
     screen.update()
@@ -223,6 +237,17 @@ def toggle_spin():
         spin_loop()
 
 
+def toggle_music():
+    if not AUDIO_READY:
+        return
+    state["music_on"] = not state["music_on"]
+    if state["music_on"]:
+        pygame.mixer.music.unpause()
+    else:
+        pygame.mixer.music.pause()
+    draw_hud()
+
+
 def spin_loop():
     if not state["spinning"]:
         return
@@ -232,7 +257,6 @@ def spin_loop():
 
 
 def handle_tap(x, y):
-    # Check if user tapped one of the bottom HUD buttons
     for x1, x2, y1, y2, action in state["buttons"]:
         if x1 <= x <= x2 and y1 <= y <= y2:
             if action == "new":
@@ -243,8 +267,9 @@ def handle_tap(x, y):
                 toggle_spin()
             elif action == "comet":
                 launch_comet()
+            elif action == "music":
+                toggle_music()
             return
-    # Otherwise spawn a supernova where they tapped
     spawn_supernova(x, y)
 
 
@@ -255,6 +280,7 @@ screen.onkey(new_galaxy, "space")
 screen.onkey(next_theme, "c")
 screen.onkey(toggle_spin, "s")
 screen.onkey(launch_comet, "m")
+screen.onkey(toggle_music, "v")
 
 # Initial Render
 draw_galaxy()
